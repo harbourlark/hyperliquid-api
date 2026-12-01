@@ -42,7 +42,7 @@ Take a look at our dedicated [HyperLiquid API quickstart guides for major framew
      - The method connects requests to responses and returns a promise.
 - One `RestClient` for public market data, account information, trading, transfers, staking, vaults, subaccounts, deployer actions, multisig, validators, and borrow/lend.
 - MessagePack L1 signing and user-signed EIP-712 actions.
-- Private keys and portable `signTypedData` signers.
+- Private keys, viem accounts and wallet clients, and portable `signTypedData` signers.
 - CEX-style helpers for market orders, limit orders, market closes, balances, and account summaries.
 - Perpetual, spot, HIP-3, and outcome asset resolution using official identifiers and metadata-derived aliases.
 - Dual ESM and CommonJS output.
@@ -64,6 +64,7 @@ Take a look at our dedicated [HyperLiquid API quickstart guides for major framew
 - [REST API](#rest-api)
 - [Assets](#assets)
 - [Custom Signer](#custom-signer)
+  - [viem Signer](#viem-signer)
 
 ## WebSocket Integration & Examples
 
@@ -341,6 +342,31 @@ const client = new RestClient({
 ```
 
 The signer must expose `signTypedData`. It may also expose `address` or `getAddress()`.
+
+### viem Signer
+
+A viem account or wallet client can be passed straight in as `signer`. viem is not a dependency of this SDK, so install it in your own project.
+
+```ts
+import { RestClient } from '@siebly/hyperliquid-api';
+import { privateKeyToAccount } from 'viem/accounts';
+
+const account = privateKeyToAccount(
+  process.env.HYPERLIQUID_PRIVATE_KEY as `0x${string}`,
+);
+
+const client = new RestClient({
+  signer: account,
+});
+```
+
+Every signed request goes through the account: orders, cancels and other L1 actions, and user-signed actions such as transfers, withdrawals and `approveAgent`.
+
+Wallet services such as Privy, Turnkey, Dynamic and Openfort can give you a viem account for an embedded or server wallet. Pass that account as `signer` in the same way, so the private key never has to reach your code. A viem `WalletClient` also works if it was created with an account.
+
+Avoid viem 2.57.12 to 2.57.16. Those versions reject Hyperliquid's EIP-712 type names, such as `HyperliquidTransaction:Withdraw`, so user-signed actions fail with them. Earlier versions and 2.57.17 or later are fine.
+
+See [examples/Rest/rest-viem-signer.ts](./examples/Rest/rest-viem-signer.ts).
 
 For an API wallet, pass the master account address to avoid an extra `userRole` lookup:
 

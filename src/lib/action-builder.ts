@@ -1,6 +1,7 @@
 import type {
   ExchangeRequestEnvelope,
   HyperliquidSigner,
+  HyperliquidSignerInput,
   JsonObject,
   L1ActionOptions,
   NonceProvider,
@@ -24,8 +25,16 @@ import {
   signMultiSigL1Action,
   signMultiSigUserSignedAction,
   signUserSignedAction,
+  toHyperliquidSigner,
 } from './signing.js';
 import { sanitizeObjectForWire } from './wire.js';
+
+function toHyperliquidSigners(
+  signers: readonly [HyperliquidSignerInput, ...HyperliquidSignerInput[]],
+): [HyperliquidSigner, ...HyperliquidSigner[]] {
+  const [first, ...rest] = signers;
+  return [toHyperliquidSigner(first), ...rest.map(toHyperliquidSigner)];
+}
 
 export class ActionBuilder {
   readonly actions: ActionFactory;
@@ -55,7 +64,7 @@ export class ActionBuilder {
     this.signer =
       options.privateKey !== undefined
         ? createPrivateKeySigner(options.privateKey)
-        : options.signer;
+        : options.signer && toHyperliquidSigner(options.signer);
     this.configuredAccountAddress = options.accountAddress
       ? normalizeAddress(options.accountAddress)
       : undefined;
@@ -158,11 +167,15 @@ export class ActionBuilder {
 
   async prepareMultiSigL1Action(
     action: JsonObject,
-    signers: readonly [HyperliquidSigner, ...HyperliquidSigner[]],
+    signerInputs: readonly [
+      HyperliquidSignerInput,
+      ...HyperliquidSignerInput[],
+    ],
     multiSigUser: string,
     options: L1ActionOptions = {},
   ): Promise<ExchangeRequestEnvelope<JsonObject>> {
     this.partnerConfiguration();
+    const signers = toHyperliquidSigners(signerInputs);
     const signerAddress = await getSignerAddress(signers[0]);
     const nonce =
       options.nonce ?? (await getNextNonce(this.nonceProvider, signerAddress));
@@ -198,11 +211,15 @@ export class ActionBuilder {
   async prepareMultiSigUserSignedAction(
     action: JsonObject,
     definition: UserSignedActionDefinition,
-    signers: readonly [HyperliquidSigner, ...HyperliquidSigner[]],
+    signerInputs: readonly [
+      HyperliquidSignerInput,
+      ...HyperliquidSignerInput[],
+    ],
     multiSigUser: string,
     options: UserSignedActionOptions = {},
   ): Promise<ExchangeRequestEnvelope<JsonObject>> {
     this.partnerConfiguration();
+    const signers = toHyperliquidSigners(signerInputs);
     const signerAddress = await getSignerAddress(signers[0]);
     const nonce =
       options.nonce ?? (await getNextNonce(this.nonceProvider, signerAddress));

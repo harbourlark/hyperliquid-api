@@ -1,10 +1,13 @@
 import { Wallet } from 'ethers';
+import { createWalletClient, http } from 'viem';
+import { privateKeyToAccount } from 'viem/accounts';
 
 import {
   actionHash,
   signL1Action,
   signMultiSigUserSignedAction,
   signUserSignedAction,
+  toHyperliquidSigner,
 } from '../../src/lib/signing.js';
 import { USER_SIGNED_ACTIONS } from '../../src/lib/user-signed-actions.js';
 
@@ -515,6 +518,102 @@ describe('Hyperliquid signing', () => {
       expect(signature.v).toBe(expectedV);
     },
   );
+
+  test('signs the same with a viem account or wallet client as with a private key', async () => {
+    const account = privateKeyToAccount(PRIVATE_KEY);
+    const walletClient = createWalletClient({
+      account,
+      transport: http('http://127.0.0.1:1'),
+    });
+    const userSigned = [
+      {
+        definition: USER_SIGNED_ACTIONS.withdraw,
+        action: {
+          type: 'withdraw3',
+          destination: DESTINATION,
+          amount: '1',
+          time: 1_687_816_341_423,
+        },
+      },
+      {
+        definition: USER_SIGNED_ACTIONS.approveAgent,
+        action: {
+          type: 'approveAgent',
+          agentAddress: DESTINATION,
+          agentName: 'bot',
+          nonce: 1_687_816_341_423,
+        },
+      },
+      {
+        definition: USER_SIGNED_ACTIONS.sendToEvmWithData,
+        action: {
+          type: 'sendToEvmWithData',
+          token: 'USDC',
+          amount: '1',
+          sourceDex: '',
+          destinationRecipient: DESTINATION,
+          addressEncoding: 'hex',
+          destinationChainId: 42_161,
+          gasLimit: 200_000,
+          data: '0x1234',
+          nonce: 1_687_816_341_423,
+        },
+      },
+    ];
+
+    for (const viemSigner of [account, walletClient]) {
+      const signer = toHyperliquidSigner(viemSigner);
+      expect(signer.address).toBe(wallet.address);
+
+      for (const isMainnet of [true, false]) {
+        await expect(
+          signL1Action(
+            signer,
+            { type: 'noop' },
+            undefined,
+            1,
+            undefined,
+            isMainnet,
+          ),
+        ).resolves.toEqual(
+          await signL1Action(
+            wallet,
+            { type: 'noop' },
+            undefined,
+            1,
+            undefined,
+            isMainnet,
+          ),
+        );
+
+        for (const { definition, action } of userSigned) {
+          await expect(
+            signUserSignedAction(
+              signer,
+              action,
+              definition.payloadTypes,
+              definition.primaryType,
+              isMainnet,
+            ),
+          ).resolves.toEqual(
+            await signUserSignedAction(
+              wallet,
+              action,
+              definition.payloadTypes,
+              definition.primaryType,
+              isMainnet,
+            ),
+          );
+        }
+      }
+    }
+
+    expect(() =>
+      toHyperliquidSigner(
+        createWalletClient({ transport: http('http://127.0.0.1:1') }),
+      ),
+    ).toThrow('Create a WalletClient with an account');
+  });
 
   test('maps userSetAbstraction disabled to i in the multi-sig payload', async () => {
     const action = {

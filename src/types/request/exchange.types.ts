@@ -7,7 +7,7 @@ import type {
   OrderWireInput,
 } from '../../lib/action-factory.js';
 import type {
-  HyperliquidSigner,
+  HyperliquidSignerInput,
   JsonObject,
   L1ActionOptions,
   UserSignedActionOptions,
@@ -20,12 +20,12 @@ export type RawUserSignedRequestOptions = UserSignedActionOptions;
 
 export interface MultiSigL1RequestOptions extends RawL1RequestOptions {
   multiSigUser: string;
-  signers: readonly [HyperliquidSigner, ...HyperliquidSigner[]];
+  signers: readonly [HyperliquidSignerInput, ...HyperliquidSignerInput[]];
 }
 
 export interface MultiSigUserSignedRequestOptions extends RawUserSignedRequestOptions {
   multiSigUser: string;
-  signers: readonly [HyperliquidSigner, ...HyperliquidSigner[]];
+  signers: readonly [HyperliquidSignerInput, ...HyperliquidSignerInput[]];
 }
 
 export interface SubmitOrderRequest {

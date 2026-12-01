@@ -14,10 +14,12 @@ import {
 } from '../constants.js';
 import type {
   HyperliquidSigner,
+  HyperliquidSignerInput,
   JsonObject,
   Signature,
   TypedDataField,
   TypedDataTypes,
+  ViemSigner,
 } from '../types/shared.types.js';
 
 const AGENT_TYPES: TypedDataField[] = [
@@ -27,6 +29,46 @@ const AGENT_TYPES: TypedDataField[] = [
 
 export function createPrivateKeySigner(privateKey: string): HyperliquidSigner {
   return new Wallet(privateKey);
+}
+
+function isViemSigner(signer: HyperliquidSignerInput): signer is ViemSigner {
+  return 'type' in signer && ['local', 'walletClient'].includes(signer.type);
+}
+
+/**
+ * Wraps a viem account or wallet client so it can be used where the SDK
+ * expects a HyperliquidSigner. Other signers are returned as they are.
+ */
+export function toHyperliquidSigner(
+  signer: HyperliquidSignerInput,
+): HyperliquidSigner {
+  if (!isViemSigner(signer)) {
+    return signer;
+  }
+
+  const address =
+    signer.type === 'walletClient' ? signer.account?.address : signer.address;
+  if (!address) {
+    throw new TypeError(
+      'A viem signer needs an address. Create a WalletClient with an account.',
+    );
+  }
+
+  return {
+    address,
+    signTypedData: (domain, types, value) =>
+      signer.signTypedData({
+        domain: {
+          chainId: Number(domain.chainId),
+          name: domain.name,
+          verifyingContract: domain.verifyingContract as `0x${string}`,
+          version: domain.version,
+        },
+        types,
+        primaryType: Object.keys(types)[0],
+        message: value,
+      }),
+  };
 }
 
 export function normalizeAddress(address: string): string {
